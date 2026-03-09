@@ -1,0 +1,46 @@
+name: Build for macOS
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-macos:
+    name: 🍎 Build macOS App
+    runs-on: macos-latest
+    
+    steps:
+      - name: 📥 Checkout code
+        uses: actions/checkout@v4
+      
+      - name: ⚙️ Install Qt
+        uses: jurplel/install-qt-action@v3
+        with:
+          version: "5.11.0"
+          host: "mac"
+          target: "desktop"
+          arch: "clang_64"
+          cache: true
+      
+      - name: 🔨 Build project
+        run: |
+          mkdir build
+          cd build
+          qmake ../CuerTool.pro
+          make -j$(sysctl -n hw.ncpu)
+      
+      - name: 📦 Package DMG
+        run: |
+          cd build
+          macdeployqt CuerTool.app
+          hdiutil create -volname "CuerTool" \
+            -srcfolder CuerTool.app \
+            -ov -format UDZO CuerTool.dmg
+          mv CuerTool.dmg CuerTool-macOS.dmg
+      
+      - name: 📤 Upload DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: CuerTool-macOS
+          path: build/CuerTool-*.dmg
